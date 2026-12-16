@@ -112,7 +112,22 @@
 .column-picker-menu input{flex:0 0 15px;width:15px;height:15px}
 .column-picker-menu .column-actions{position:sticky;top:-9px;background:#fff;padding:4px 0 7px;z-index:1}
 @media(max-width:550px){.column-picker-menu{right:auto;left:0;width:min(310px,calc(100vw - 32px))}}
-</style></head><body><header><h1>Fibre Splice Tray Viewer <small style="font-size:13px;font-weight:normal;color:#d8e5f0">V4.4</small></h1><p>Live ArcGIS splice schedule · Tray groups and unspliced fibre candidates</p></header><div class="auth"><label class="auth-config-hidden">ArcGIS Portal URL<input id="portal" value="https://arcgis.fibreconx.com.au/portal"/></label><label class="auth-config-hidden">OAuth App ID<input id="clientid" value="j61ihett8O71eFQI"/></label><span class="signin-stack"><span id="signedInUser" class="signed-in-user" role="status" aria-live="polite" hidden></span><button id="signin">Sign in to ArcGIS</button></span><button disabled="" id="signout">Sign out</button><label>Alternative: temporary token<input autocomplete="off" id="manualToken" placeholder="Token (not saved)" type="password"/></label><button id="useToken">Use token</button></div><section aria-label="Splice joint details" class="joint-section">
+
+/* V4.5.6 — narrow, readable one-column checklist for visibility settings. */
+.column-picker-menu{width:280px;max-width:calc(100vw - 24px);max-height:430px;overflow-y:auto;overflow-x:hidden;padding:10px 12px}
+#columnOptions{display:flex;flex-direction:column;gap:0;min-width:0}
+.live-tools .column-picker-menu #columnOptions label{
+  display:flex;flex-direction:row;align-items:center;justify-content:flex-start;
+  gap:10px;width:100%;min-width:0;margin:0;padding:7px 3px;
+  color:#263d51;font-size:12px;font-weight:500;line-height:1.25;
+  white-space:nowrap;overflow:visible;cursor:pointer;
+}
+.live-tools .column-picker-menu #columnOptions label span{display:block;min-width:0;white-space:nowrap;overflow:visible;overflow-wrap:normal;word-break:normal;writing-mode:horizontal-tb}
+.live-tools .column-picker-menu #columnOptions input[type=checkbox]{display:block;position:static;flex:0 0 17px;width:17px;height:17px;min-width:17px;margin:0;padding:0;accent-color:#1263a5}
+.column-picker-menu .column-actions{display:flex;flex-wrap:nowrap;gap:6px}
+@media(max-width:550px){.column-picker-menu{width:min(280px,calc(100vw - 24px))}}
+.live-table thead th,.joint-cables thead th{background:#e9ecef!important;color:#213547!important}
+</style></head><body><header><h1>Fibre Splice Tray Viewer <small style="font-size:13px;font-weight:normal;color:#d8e5f0">V4.5.6</small></h1><p>Live ArcGIS splice schedule · Tray groups and unspliced fibre candidates</p></header><div class="auth"><label class="auth-config-hidden">ArcGIS Portal URL<input id="portal" value="https://arcgis.fibreconx.com.au/portal"/></label><label class="auth-config-hidden">OAuth App ID<input id="clientid" value="j61ihett8O71eFQI"/></label><span class="signin-stack"><span id="signedInUser" class="signed-in-user" role="status" aria-live="polite" hidden></span><button id="signin">Sign in to ArcGIS</button></span><button disabled="" id="signout">Sign out</button><label>Alternative: temporary token<input autocomplete="off" id="manualToken" placeholder="Token (not saved)" type="password"/></label><button id="useToken">Use token</button></div><section aria-label="Splice joint details" class="joint-section">
 <div class="joint-section-head"><div><h2>Splice Joint Details</h2><p>Search for a joint to view its details, referenced cables and live splice connections.</p></div><span class="joint-query-status" id="jointQueryStatus">No joint loaded</span></div>
 <div class="joint-search"><label class="wide">Joint name / splice number<input id="joint" placeholder="Enter joint name / splice number" value=""/></label><button id="querysplices">Create Report</button><span class="authstatus query-inline-status" id="authstatus" role="status" aria-live="polite">Not signed in</span></div>
 <div aria-live="polite" class="joint-details" id="jointDetails"><div class="joint-empty">Query a joint to display its properties.</div></div>
@@ -443,7 +458,7 @@ function ribbonCell(label,tube,segment,row){
  const colour=tubeColourFor(segment,tube);
  if(!tube)return '<td class="blank">—</td>';
  if(!colour)return '<td class="'+(partial?'tube-partial':'tube-full')+'">'+html(label)+'</td>';
- return '<td class="tube-colour'+(partial?' partial':'')+'" style="--tube-bg:'+colour.bg+';--tube-border:'+colour.border+';--tube-text:'+colour.text+'" title="'+html(colour.kind+' '+colour.module+' · '+colour.name+(partial?' · Partial group':'') )+'">'+html(label)+'</td>';
+ return '<td class="tube-colour'+(partial?' partial':'')+'" data-tube-bg="'+colour.bg+'" data-tube-text="'+colour.text+'" data-tube-border="'+colour.border+'" style="--tube-bg:'+colour.bg+';--tube-border:'+colour.border+';--tube-text:'+colour.text+'" title="'+html(colour.kind+' '+colour.module+' · '+colour.name+(partial?' · Partial group':'') )+'">'+html(label)+'</td>';
 }
 const ALL_COL_NAMES=['Side','Position','A Cable','A Tube/Ribbon','A Fibre','Splice','Z Fibre','Z Tube/Ribbon','Z Cable','Circuit ID','Circuit Name','Customer','Comments'];
 function syncColumnOptions(){
@@ -640,6 +655,16 @@ function excelHeader(sheet,row,values){
  sheet.getRow(row).height=26;
  return row+1;
 }
+function excelTrayHeader(sheet,row,name,count,width){
+ // Two separate cells (A and B) so the tray label and count are independently usable.
+ for(let column=1;column<=Math.max(13,width);column++){
+  const c=excelCell(sheet,row,column,column===1?name:column===2?count:'',
+   {bold:column<=2,fill:'FF163D5B',color:'FFFFFFFF'});
+  if(column===2)c.alignment={vertical:'middle',horizontal:'left',wrapText:true};
+ }
+ sheet.getRow(row).height=25;
+ return row+1;
+}
 function excelFilename(v){return String(v||'Joint').trim().replace(/[^a-z0-9_-]/gi,'_').slice(0,90)||'Joint'}
 async function exportStyledExcel(){
  if(!closure)throw Error('Create a report before exporting Excel.');
@@ -695,7 +720,7 @@ async function exportStyledExcel(){
   if(!table)continue;
   const headers=[...table.querySelectorAll('thead th')].map(el=>el.textContent.trim());
   if(!headers.length)continue;
-  row=excelSection(ws,row,name+(number?' — '+number:''),Math.max(13,headers.length));
+  row=excelTrayHeader(ws,row,name,number,Math.max(13,headers.length));
   headers.forEach((h,i)=>{ws.getColumn(i+1).width=Math.max(ws.getColumn(i+1).width||12,widths[h]||16)});
   row=excelHeader(ws,row,headers);
   for(const [idx,tr] of [...table.querySelectorAll('tbody tr')].entries()){
@@ -705,15 +730,15 @@ async function exportStyledExcel(){
     const text=label==='Side'?(tr.classList.contains('swapped-row')?'Swapped':'Original'):element.textContent.trim();
     const style=getComputedStyle(element);
     // Tube module colour is set by CSS custom properties on each cell.
-    const custom=element.style.getPropertyValue('--tube-bg');
+    const custom=element.dataset.tubeBg||element.style.getPropertyValue('--tube-bg');
     const background=element.classList.contains('tube-colour')
       ?excelArgb(custom,excelArgb(style.backgroundColor))
       :excelArgb(style.backgroundColor,idx%2?'FFF7F9FB':'FFFFFFFF');
-    const fontColor=excelArgb(element.style.getPropertyValue('--tube-text')||style.color,'FF213547');
+    const fontColor=excelArgb(element.dataset.tubeText||element.style.getPropertyValue('--tube-text')||style.color,'FF213547');
     const coloured=element.classList.contains('tube-colour');
     excelCell(ws,row,i+1,text,{fill:background,bold:coloured||element.classList.contains('fibre'),color:fontColor,
       center:label==='Side'||label==='Position',partial:element.classList.contains('partial')||element.classList.contains('tube-partial'),
-      leftBorder:coloured?excelArgb(element.style.getPropertyValue('--tube-border'),'FF8899AA'):null});
+      leftBorder:coloured?excelArgb(element.dataset.tubeBorder||element.style.getPropertyValue('--tube-border'),'FF8899AA'):null});
    }
    ws.getRow(row).height=labelRowHeight(headers,cells);
    exportedRows++;row++;
@@ -743,8 +768,8 @@ function exportExcelOfflineFallback(){
  const encode=html;
  const inlineStyle=(element)=>{
   const style=getComputedStyle(element);
-  let bg=element.style.getPropertyValue('--tube-bg')||style.backgroundColor;
-  let color=element.style.getPropertyValue('--tube-text')||style.color;
+  let bg=element.dataset.tubeBg||element.style.getPropertyValue('--tube-bg')||style.backgroundColor;
+  let color=element.dataset.tubeText||element.style.getPropertyValue('--tube-text')||style.color;
   const props=['background-color:'+bg,'color:'+color,'border:1px solid #dce4ed',
    'padding:5px 8px','vertical-align:middle','font-family:Arial,sans-serif',
    'font-size:11px','white-space:normal','mso-number-format:"\\@"'];
@@ -763,8 +788,10 @@ function exportExcelOfflineFallback(){
  for(const cable of cableExportRows)row(cable);
  row(['SPLICE SCHEDULE — '+(groupTubes?'GROUPED TUBES/RIBBONS':'INDIVIDUAL FIBRES')],true);
  for(const section of document.querySelectorAll('#circuitTable .tray-block')){
-  const title=section.querySelector('button.tray-toggle')?.textContent?.trim()||'Tray';
-  row([title],true);
+  const heading=section.querySelector('button.tray-toggle');
+  const trayName=heading?.querySelectorAll('span')[1]?.textContent?.trim()||'Tray';
+  const trayCount=heading?.querySelector('small')?.textContent?.trim()||'';
+  row([trayName,trayCount],true);
   const table=section.querySelector('table.live-table');if(!table)continue;
   const headers=[...table.querySelectorAll('thead th')];
   body+='<tr>'+headers.map(th=>'<th x:str style="'+inlineStyle(th)+'">'+encode(th.textContent.trim())+'</th>').join('')+'</tr>';
@@ -783,6 +810,140 @@ function exportExcelOfflineFallback(){
  link.href=url;link.download=excelFilename($('joint').value)+(groupTubes?'_grouped_tubes':'_individual_fibres')+'_splice_report_offline.xls';
  document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
+
+// V4.5.6: Native Excel export assembled locally. No CDN or HTML-as-XLS fallback.
+// Transparent regular cells receive white/grey stripes, while Tube/Ribbon
+// cells use their actual rendered colour swatch data,
+// not a screenshot or an inferred table-row background.
+function xlsxXml(value){return String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'');}
+function xlsxColour(value,fallback='FFFFFFFF'){
+ const v=String(value??'').trim();
+ // CSS transparency is NOT black. Most ordinary table cells inherit the
+ // striped background from their <tr>, so their own computed fill is
+ // rgba(0, 0, 0, 0). Export the requested white/grey stripe instead.
+ if(!v||v.toLowerCase()==='transparent'||v.toLowerCase()==='none')return fallback;
+ if(/^#[0-9a-f]{6}$/i.test(v))return 'FF'+v.slice(1).toUpperCase();
+ if(/^#[0-9a-f]{8}$/i.test(v))return v.slice(7,9)==='00'?fallback:'FF'+v.slice(1,7).toUpperCase();
+ if(/^[0-9a-f]{8}$/i.test(v))return v.toUpperCase();
+ const rgb=v.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)$/i);
+ if(!rgb)return fallback;
+ const alpha=rgb[4]===undefined?1:Math.max(0,Math.min(1,Number(rgb[4])));
+ if(alpha===0)return fallback;
+ const bg=[1,3,5].map(i=>parseInt(fallback.slice(i,i+2),16));
+ const channels=[1,2,3].map((k,i)=>Math.round(Number(rgb[k])*alpha+bg[i]*(1-alpha)));
+ return 'FF'+channels.map(x=>Math.max(0,Math.min(255,x)).toString(16).padStart(2,'0')).join('').toUpperCase();
+}
+function xlsxCellStyleFromDom(td,i){
+ const computed=getComputedStyle(td);
+ // The colour is set as a literal on the HTML table cell. This is the same
+ // shade the user sees, and works when the page is opened using file://.
+ const swatch=td.classList.contains('tube-colour');
+ const fill=swatch?xlsxColour(td.dataset.tubeBg||td.style.getPropertyValue('--tube-bg'), 'FFE9ECEF'):
+  xlsxColour(computed.backgroundColor,i%2?'FFF7F9FB':'FFFFFFFF');
+ const font=swatch?xlsxColour(td.dataset.tubeText||td.style.getPropertyValue('--tube-text'),'FF213547'):'FF213547';
+ return {fill,font,bold:swatch||td.classList.contains('fibre'),partial:td.classList.contains('partial')||td.classList.contains('tube-partial')};
+}
+function xlsxColumn(n){let out='';for(let x=n;x>0;x=Math.floor((x-1)/26))out=String.fromCharCode(65+(x-1)%26)+out;return out;}
+function xlsxCrc32(bytes){let c=0xffffffff;for(let i=0;i<bytes.length;i++){c^=bytes[i];for(let j=0;j<8;j++)c=(c>>>1)^(0xedb88320&-(c&1));}return(c^0xffffffff)>>>0;}
+function xlsxZip(entries){
+ const enc=new TextEncoder(),files=[],central=[];let offset=0;
+ const u16=(v)=>[v&255,(v>>>8)&255],u32=(v)=>[v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255];
+ for(const [name,content] of entries){
+  const n=enc.encode(name),d=enc.encode(content),crc=xlsxCrc32(d);
+  const local=new Uint8Array([...u32(0x04034b50),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0),...u32(crc),...u32(d.length),...u32(d.length),...u16(n.length),...u16(0)]);
+  files.push(local,n,d);
+  central.push(new Uint8Array([...u32(0x02014b50),...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0),...u32(crc),...u32(d.length),...u32(d.length),...u16(n.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(offset)]),n);
+  offset+=local.length+n.length+d.length;
+ }
+ const centralSize=central.reduce((n,a)=>n+a.length,0);
+ const footer=new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(entries.length),...u16(entries.length),...u32(centralSize),...u32(offset),...u16(0)]);
+ return new Blob([...files,...central,footer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function buildOfflineNativeXlsx(bookRows){
+ const fills=['FFFFFFFF','FFEAF1F8','FF163D5B','FF102943','FFF7F9FB','FFF3F7FB'];
+ const styles=[{fill:'FFFFFFFF',font:'FF213547',bold:false,partial:false}];
+ const styleId=(meta={})=>{
+  const s={fill:meta.fill||'FFFFFFFF',font:meta.font||'FF213547',bold:!!meta.bold,partial:!!meta.partial};
+  let i=styles.findIndex(x=>x.fill===s.fill&&x.font===s.font&&x.bold===s.bold&&x.partial===s.partial);
+  if(i<0){styles.push(s);i=styles.length-1;}return i;
+ };
+ const widths=[23,33,20,30,19,19,19,28,19,30,24,42,62];
+ const sheetRows=[];
+ bookRows.forEach((record,ri)=>{
+  const cells=record.cells||[];
+  let row='<row r="'+(ri+1)+'"'+(record.height?' ht="'+record.height+'" customHeight="1"':'')+'>';
+  cells.forEach((cell,ci)=>{
+   if(!cell)return;
+   const c=(typeof cell==='object'&&Object.prototype.hasOwnProperty.call(cell,'v'))?cell:{v:cell};
+   const s=styleId(c);
+   // Inline string + text number format (numFmtId 49) prevents 1-12 -> 1-Dec.
+   row+='<c r="'+xlsxColumn(ci+1)+(ri+1)+'" s="'+s+'" t="inlineStr"><is><t xml:space="preserve">'+xlsxXml(c.v)+'</t></is></c>';
+  });
+  sheetRows.push(row+'</row>');
+ });
+ const uniqueFills=[];for(const style of styles)if(!uniqueFills.includes(style.fill))uniqueFills.push(style.fill);
+ const fonts=[];const stylesXml=styles.map(s=>{
+  const key=(s.bold?'1':'0')+':'+s.font;let fi=fonts.findIndex(f=>f.key===key);
+  if(fi<0){fi=fonts.length;fonts.push({key,bold:s.bold,color:s.font});}
+  return {fontId:fi,fillId:uniqueFills.indexOf(s.fill)+2,borderId:s.partial?1:0};
+ });
+ const stylesheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
+  '<fonts count="'+fonts.length+'">'+fonts.map(f=>'<font><sz val="10"/><name val="Aptos"/>'+(f.bold?'<b/>':'')+'<color rgb="'+f.color+'"/></font>').join('')+'</fonts>'+
+  '<fills count="'+(uniqueFills.length+2)+'"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+uniqueFills.map(c=>'<fill><patternFill patternType="solid"><fgColor rgb="'+c+'"/><bgColor indexed="64"/></patternFill></fill>').join('')+'</fills>'+
+  '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="medium"><color rgb="FFE9A04D"/></bottom><diagonal/></border></borders>'+
+  '<cellStyleXfs count="1"><xf numFmtId="49" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'+
+  '<cellXfs count="'+stylesXml.length+'">'+stylesXml.map(s=>'<xf numFmtId="49" fontId="'+s.fontId+'" fillId="'+s.fillId+'" borderId="'+s.borderId+'" xfId="0" applyNumberFormat="1" applyFill="1" applyFont="1" applyBorder="1"><alignment vertical="center" wrapText="1"/></xf>').join('')+'</cellXfs>'+
+  '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+ const maxColumns=Math.max(13,...bookRows.map(r=>(r.cells||[]).length));
+ const sheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:'+xlsxColumn(maxColumns)+bookRows.length+'"/><sheetViews><sheetView workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="19"/><cols>'+widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+sheetRows.join('')+'</sheetData></worksheet>';
+ return xlsxZip([
+  ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+  ['_rels/.rels','<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+  ['xl/workbook.xml','<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Joint Splice Report" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+  ['xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+  ['xl/worksheets/sheet1.xml',sheet],['xl/styles.xml',stylesheet]
+ ]);
+}
+function exportNativeExcelGuaranteed(){
+ if(!closure)throw Error('Create a report before exporting.');
+ const rows=[],add=(cells,height)=>rows.push({cells,height});
+ const field=(v,fill='FFFFFFFF',bold=false,font='FF213547',partial=false)=>({v:String(v??''),fill,bold,font,partial});
+ const blank=()=>add([]);
+ add([field('Report Created','FFEAF1F8',true),field(reportCreatedAt?localReportDate(reportCreatedAt):'Not available','FFEAF1F8',true)]);
+ add([field($('reportTitle').textContent,'FF102943',true,'FFFFFFFF')],31);blank();
+ add([field('SPLICE JOINT DETAILS','FF163D5B',true,'FFFFFFFF')],26);
+ const jointFields=[['Joint / Splice Number',['splicenumber','splice_number','name']],['Splice Location',['splicelocation']],['Manufacturer',['manufacturer']],['Model Number',['modelnumber']],['Special Condition',['special_condition']],['Status',['inventory_status_code']],['Owner / Operator',['asset_owner']],['Comments',['comments']]];
+ for(const [label,keys] of jointFields)add([field(label,'FFF3F7FB',true),field(firstPresent(closure,keys)||'—')],label==='Comments'?35:undefined);
+ blank();add([field('CABLES IN JOINT','FF163D5B',true,'FFFFFFFF')]);
+ const cableHeaders=['Cable Name','Cable Type','Manufacturer','Fibre Count','Buffers × Fibres/Buffer','Status','Measured Length','A-side Splices','Z-side Splices','Distinct Fibre Numbers'];
+ add(cableHeaders.map(x=>field(x,'FFE9ECEF',true,'FF213547')));
+ cableExportRows.forEach((values,i)=>add(values.map((x,j)=>field(x,i%2?'FFF7F9FB':'FFFFFFFF',j===0))));
+ if(!cableExportRows.length)add([field('No referenced cables found')]);
+ blank();blank();add([field('SPLICE SCHEDULE — '+(groupTubes?'GROUPED TUBES/RIBBONS':'INDIVIDUAL FIBRES'),'FF163D5B',true,'FFFFFFFF')]);
+ for(const section of document.querySelectorAll('#circuitTable .tray-block')){
+  const heading=section.querySelector('button.tray-toggle');
+  const title=heading?.querySelectorAll('span')[1]?.textContent?.trim()||'Tray';
+  const count=heading?.querySelector('small')?.textContent?.trim()||'';
+  add([field(title,'FF163D5B',true,'FFFFFFFF'),field(count,'FF163D5B',true,'FFFFFFFF')],26);
+  const table=section.querySelector('table.live-table');if(!table)continue;
+  const headers=[...table.querySelectorAll('thead th')].map(el=>el.textContent.trim());
+  add(headers.map(x=>field(x,'FFE9ECEF',true,'FF213547')),25);
+  [...table.querySelectorAll('tbody tr')].forEach((tr,i)=>{
+   const cells=[...tr.querySelectorAll(':scope > td')];
+   add(cells.map((td,j)=>{
+    const text=headers[j]==='Side'?(tr.classList.contains('swapped-row')?'Swapped':'Original'):td.textContent.trim();
+    const meta=xlsxCellStyleFromDom(td,i);
+    return field(text,meta.fill,meta.bold,meta.font,meta.partial);
+   }),headers.includes('Comments')?27:22);
+  });
+  blank();
+ }
+ const file=buildOfflineNativeXlsx(rows);
+ const url=URL.createObjectURL(file),link=document.createElement('a');
+ link.href=url;link.download=excelFilename($('joint').value)+(groupTubes?'_grouped_tubes':'_individual_fibres')+'_splice_report.xlsx';
+ document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+
 function excelFeedback(message,isError=false){const el=$('excelExportStatus');el.style.display='block';el.style.color=isError?'#9f2633':'#27613c';el.textContent=message;}
 $('liveExcel').addEventListener('click',async()=>{
  const button=$('liveExcel');button.disabled=true;
@@ -790,13 +951,8 @@ $('liveExcel').addEventListener('click',async()=>{
  excelFeedback('Preparing formatted Excel export…');
  try{
   if(!closure)throw Error('Select Create Report before exporting.');
-  try{await exportStyledExcel();excelFeedback('Formatted .xlsx export started. Check your Downloads folder.');}
-  catch(error){
-   if(!/ExcelJS|CDN|download timed out|unavailable|initialise/i.test(error.message||''))throw error;
-   console.warn('Using offline Excel-compatible fallback:',error);
-   exportExcelOfflineFallback();
-   excelFeedback('Offline fallback downloaded as .xls (HTML-based workbook, not true .xlsx). Excel may show a file-format warning; choose Yes to open. For a native .xlsx, connect to the internet and retry.');
-  }
+  exportNativeExcelGuaranteed();
+  excelFeedback('Native formatted .xlsx exported with Tube/Ribbon cell colours (works offline).');
  }catch(e){excelFeedback('Excel export failed: '+e.message,true);$('sourceinfo').textContent='Excel export failed: '+e.message;console.error(e)}
  finally{button.disabled=false;button.textContent=old}
 });
