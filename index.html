@@ -113,7 +113,7 @@
 .column-picker-menu .column-actions{position:sticky;top:-9px;background:#fff;padding:4px 0 7px;z-index:1}
 @media(max-width:550px){.column-picker-menu{right:auto;left:0;width:min(310px,calc(100vw - 32px))}}
 
-/* V4.5.6 — narrow, readable one-column checklist for visibility settings. */
+/* V4.5.7 — narrow, readable one-column checklist for visibility settings. */
 .column-picker-menu{width:280px;max-width:calc(100vw - 24px);max-height:430px;overflow-y:auto;overflow-x:hidden;padding:10px 12px}
 #columnOptions{display:flex;flex-direction:column;gap:0;min-width:0}
 .live-tools .column-picker-menu #columnOptions label{
@@ -127,7 +127,7 @@
 .column-picker-menu .column-actions{display:flex;flex-wrap:nowrap;gap:6px}
 @media(max-width:550px){.column-picker-menu{width:min(280px,calc(100vw - 24px))}}
 .live-table thead th,.joint-cables thead th{background:#e9ecef!important;color:#213547!important}
-</style></head><body><header><h1>Fibre Splice Tray Viewer <small style="font-size:13px;font-weight:normal;color:#d8e5f0">V4.5.6</small></h1><p>Live ArcGIS splice schedule · Tray groups and unspliced fibre candidates</p></header><div class="auth"><label class="auth-config-hidden">ArcGIS Portal URL<input id="portal" value="https://arcgis.fibreconx.com.au/portal"/></label><label class="auth-config-hidden">OAuth App ID<input id="clientid" value="j61ihett8O71eFQI"/></label><span class="signin-stack"><span id="signedInUser" class="signed-in-user" role="status" aria-live="polite" hidden></span><button id="signin">Sign in to ArcGIS</button></span><button disabled="" id="signout">Sign out</button><label>Alternative: temporary token<input autocomplete="off" id="manualToken" placeholder="Token (not saved)" type="password"/></label><button id="useToken">Use token</button></div><section aria-label="Splice joint details" class="joint-section">
+</style></head><body><header><h1>Fibre Splice Tray Viewer <small style="font-size:13px;font-weight:normal;color:#d8e5f0">V4.5.7</small></h1><p>Live ArcGIS splice schedule · Tray groups and unspliced fibre candidates</p></header><div class="auth"><label class="auth-config-hidden">ArcGIS Portal URL<input id="portal" value="https://arcgis.fibreconx.com.au/portal"/></label><label class="auth-config-hidden">OAuth App ID<input id="clientid" value="j61ihett8O71eFQI"/></label><span class="signin-stack"><span id="signedInUser" class="signed-in-user" role="status" aria-live="polite" hidden></span><button id="signin">Sign in to ArcGIS</button></span><button disabled="" id="signout">Sign out</button><label>Alternative: temporary token<input autocomplete="off" id="manualToken" placeholder="Token (not saved)" type="password"/></label><button id="useToken">Use token</button></div><section aria-label="Splice joint details" class="joint-section">
 <div class="joint-section-head"><div><h2>Splice Joint Details</h2><p>Search for a joint to view its details, referenced cables and live splice connections.</p></div><span class="joint-query-status" id="jointQueryStatus">No joint loaded</span></div>
 <div class="joint-search"><label class="wide">Joint name / splice number<input id="joint" placeholder="Enter joint name / splice number" value=""/></label><button id="querysplices">Create Report</button><span class="authstatus query-inline-status" id="authstatus" role="status" aria-live="polite">Not signed in</span></div>
 <div aria-live="polite" class="joint-details" id="jointDetails"><div class="joint-empty">Query a joint to display its properties.</div></div>
@@ -755,6 +755,7 @@ async function exportStyledExcel(){
  link.download=excelFilename($('joint').value)+(groupTubes?'_grouped_tubes':'_individual_fibres')+'_splice_report.xlsx';
  document.body.appendChild(link);link.click();link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),60000);
+ return colouredCellCount;
 }
 function labelRowHeight(headers,cells){
  const commentsIndex=headers.indexOf('Comments');
@@ -811,7 +812,7 @@ function exportExcelOfflineFallback(){
  document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 
-// V4.5.6: Native Excel export assembled locally. No CDN or HTML-as-XLS fallback.
+// V4.5.7: Native Excel export assembled locally. No CDN or HTML-as-XLS fallback.
 // Transparent regular cells receive white/grey stripes, while Tube/Ribbon
 // cells use their actual rendered colour swatch data,
 // not a screenshot or an inferred table-row background.
@@ -833,15 +834,19 @@ function xlsxColour(value,fallback='FFFFFFFF'){
  const channels=[1,2,3].map((k,i)=>Math.round(Number(rgb[k])*alpha+bg[i]*(1-alpha)));
  return 'FF'+channels.map(x=>Math.max(0,Math.min(255,x)).toString(16).padStart(2,'0')).join('').toUpperCase();
 }
+// Export using the swatch metadata written by ribbonCell(), not a CSS
+// computed-style lookup (which may behave differently under GitHub Pages).
 function xlsxCellStyleFromDom(td,i){
- const computed=getComputedStyle(td);
- // The colour is set as a literal on the HTML table cell. This is the same
- // shade the user sees, and works when the page is opened using file://.
  const swatch=td.classList.contains('tube-colour');
- const fill=swatch?xlsxColour(td.dataset.tubeBg||td.style.getPropertyValue('--tube-bg'), 'FFE9ECEF'):
-  xlsxColour(computed.backgroundColor,i%2?'FFF7F9FB':'FFFFFFFF');
- const font=swatch?xlsxColour(td.dataset.tubeText||td.style.getPropertyValue('--tube-text'),'FF213547'):'FF213547';
- return {fill,font,bold:swatch||td.classList.contains('fibre'),partial:td.classList.contains('partial')||td.classList.contains('tube-partial')};
+ const isTube=swatch || td.classList.contains('tube-full') || td.classList.contains('tube-partial');
+ const dataBg=td.getAttribute('data-tube-bg');
+ const inlineBg=td.style.getPropertyValue('--tube-bg');
+ const explicitBg=dataBg||inlineBg;
+ const rowFallback=i%2?'FFF7F9FB':'FFFFFFFF';
+ const fill=swatch ? xlsxColour(explicitBg,'FFE9ECEF') :
+  isTube ? 'FFE9ECEF' : rowFallback;
+ const font=swatch ? xlsxColour(td.getAttribute('data-tube-text')||td.style.getPropertyValue('--tube-text'),'FF213547') : 'FF213547';
+ return {fill,font,bold:isTube||td.classList.contains('fibre'),partial:td.classList.contains('partial')||td.classList.contains('tube-partial'),swatch:swatch&&!!explicitBg};
 }
 function xlsxColumn(n){let out='';for(let x=n;x>0;x=Math.floor((x-1)/26))out=String.fromCharCode(65+(x-1)%26)+out;return out;}
 function xlsxCrc32(bytes){let c=0xffffffff;for(let i=0;i<bytes.length;i++){c^=bytes[i];for(let j=0;j<8;j++)c=(c>>>1)^(0xedb88320&-(c&1));}return(c^0xffffffff)>>>0;}
@@ -907,6 +912,7 @@ function buildOfflineNativeXlsx(bookRows){
 function exportNativeExcelGuaranteed(){
  if(!closure)throw Error('Create a report before exporting.');
  const rows=[],add=(cells,height)=>rows.push({cells,height});
+ let colouredCellCount=0;
  const field=(v,fill='FFFFFFFF',bold=false,font='FF213547',partial=false)=>({v:String(v??''),fill,bold,font,partial});
  const blank=()=>add([]);
  add([field('Report Created','FFEAF1F8',true),field(reportCreatedAt?localReportDate(reportCreatedAt):'Not available','FFEAF1F8',true)]);
@@ -933,11 +939,16 @@ function exportNativeExcelGuaranteed(){
    add(cells.map((td,j)=>{
     const text=headers[j]==='Side'?(tr.classList.contains('swapped-row')?'Swapped':'Original'):td.textContent.trim();
     const meta=xlsxCellStyleFromDom(td,i);
+    if(meta.swatch)colouredCellCount++;
     return field(text,meta.fill,meta.bold,meta.font,meta.partial);
    }),headers.includes('Comments')?27:22);
   });
   blank();
  }
+ // A hosted site serving an old app or an unexpected DOM should not silently
+ // export a colourless workbook while the UI claims to be colour-coded.
+ const visualSwatches=document.querySelectorAll('#circuitTable td.tube-colour').length;
+ if(visualSwatches>0&&colouredCellCount===0)throw Error('Tube colours were visible but not captured for Excel. Refresh the GitHub Pages site (Ctrl+F5) and retry.');
  const file=buildOfflineNativeXlsx(rows);
  const url=URL.createObjectURL(file),link=document.createElement('a');
  link.href=url;link.download=excelFilename($('joint').value)+(groupTubes?'_grouped_tubes':'_individual_fibres')+'_splice_report.xlsx';
@@ -951,8 +962,8 @@ $('liveExcel').addEventListener('click',async()=>{
  excelFeedback('Preparing formatted Excel export…');
  try{
   if(!closure)throw Error('Select Create Report before exporting.');
-  exportNativeExcelGuaranteed();
-  excelFeedback('Native formatted .xlsx exported with Tube/Ribbon cell colours (works offline).');
+  const count=exportNativeExcelGuaranteed();
+  excelFeedback('Excel V4.5.7: '+count+' Tube/Ribbon colour cells written to the XLSX. If this shows 0 while colours are visible, refresh the hosted page.');
  }catch(e){excelFeedback('Excel export failed: '+e.message,true);$('sourceinfo').textContent='Excel export failed: '+e.message;console.error(e)}
  finally{button.disabled=false;button.textContent=old}
 });
